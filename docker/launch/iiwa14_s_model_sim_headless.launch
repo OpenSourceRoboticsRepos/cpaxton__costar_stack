@@ -1,0 +1,34 @@
+<launch>
+  <!-- costar_bringup/launch/iiwa14_s_model.launch with sim:=true start_sim:=false, except that
+       utilities.launch is included with start_instructor:=false rviz:=false (the Qt Instructor and
+       RViz need a display; the iiwa driver uses
+       docker/iiwa_driver_osrr.py (see there); everything else - librarian, predicator, waypoint manager, point cloud
+       recorder, iiwa sim driver, MoveIt move_group, gripper server - is the same). -->
+  <arg name="ee_frame" value="iiwa_link_ee"/>
+  <arg name="base_frame" value="iiwa_link_0"/>
+
+  <include file="$(find costar_bringup)/launch/utilities.launch">
+    <arg name="start_instructor" value="false"/>
+    <arg name="rviz" value="false"/>
+  </include>
+  <include file="$(find costar_bringup)/launch/predicator_nodes.launch"/>
+  <include file="$(find costar_bringup)/launch/config/iiwa14.launch"/>
+
+  <!-- Since 2018 CostarArm.handle_tick() requires a TF frame for ~/costar/robot/table_frame
+       ("table_center", normally from an AR marker on the real table); the simulation has none,
+       so a table 0.6 m in front of the robot base is published here. -->
+  <node pkg="tf" type="static_transform_publisher" name="sim_table_center"
+        args="0.6 0 0 0 0 0 world table_center 50"/>
+
+  <group ns="iiwa">
+    <!-- = costar_robot_manager/launch/simple_iiwa_driver.launch, but with the fixed driver script -->
+    <include file="$(find iiwa_description)/launch/iiwa14_upload.launch"/>
+    <node pkg="costar_robot_manager" name="simple_iiwa_driver_node" type="iiwa_driver_osrr.py" output="screen"/>
+    <node name="iiwa_simulation_publisher" type="iiwa_simulation_controller.py" pkg="costar_bringup" output="screen"/>
+    <include file="$(find iiwa_moveit)/launch/move_group.launch">
+      <param name="allow_trajectory_execution" value="true"/>
+      <param name="fake_execution" value="true"/>
+    </include>
+    <include file="$(find gripper_robotiq)/launch/s_model.launch"/>
+  </group>
+</launch>
